@@ -1,0 +1,20 @@
+<!doctype html>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; connect-src 'none'">
+<script>
+window.onmessage = ({ source, data, ports }) => {
+  if (source !== parent) return
+  window.onmessage = null
+  const url = URL.createObjectURL(new Blob(data.source, { type: 'text/javascript' }))
+  const worker = new Worker(url)
+  URL.revokeObjectURL(url)
+  const channel = new MessageChannel()
+  const port = ports[0]
+  worker.onerror = () => port.postMessage('{"error":"Kunde inte starta Python."}')
+  channel.port1.onmessage = ({ data }) => port.postMessage(data)
+  port.onmessage = ({ data }) => {
+    if (data === null) worker.terminate()
+    else channel.port1.postMessage(data)
+  }
+  worker.postMessage(data.config, [channel.port2])
+}
+</script>
